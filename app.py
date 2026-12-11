@@ -2,43 +2,87 @@ import streamlit as st
 import pickle
 import pandas as pd
 import json
+import sklearn
 
-# Page configuration
+# --------------------------------
+# PAGE CONFIGURATION
+# --------------------------------
+
 st.set_page_config(
-    page_title="Churn Prediction",
+    page_title="Customer Churn Prediction",
     layout="centered"
 )
 
-# Load model
+# --------------------------------
+# CHECK SCIKIT-LEARN VERSION
+# --------------------------------
+
+st.write("Scikit-learn version:", sklearn.__version__)
+
+# --------------------------------
+# LOAD TRAINED MODEL
+# --------------------------------
+
 try:
     with open("model.pkl", "rb") as f:
         model = pickle.load(f)
+
+    st.success("Model loaded successfully!")
 
 except Exception as e:
     st.error("Model loading failed!")
     st.exception(e)
     st.stop()
 
-# Load columns
-with open("columns.json", "r") as f:
-    columns = json.load(f)
+# --------------------------------
+# LOAD COLUMN NAMES
+# --------------------------------
+
+try:
+    with open("columns.json", "r") as f:
+        columns = json.load(f)
+
+except Exception as e:
+    st.error("Unable to load columns.json")
+    st.exception(e)
+    st.stop()
+
+# --------------------------------
+# APPLICATION TITLE
+# --------------------------------
 
 st.title("Customer Churn Prediction")
-st.write("Predict whether a customer is likely to leave.")
 
-# Input DataFrame
+st.write(
+    "Enter customer details to predict "
+    "whether the customer is likely to churn."
+)
+
+# --------------------------------
+# CREATE INPUT DATAFRAME
+# --------------------------------
+
 input_data = pd.DataFrame(
     [[0] * len(columns)],
     columns=columns
 )
 
-# Customer inputs
-tenure = st.slider("Tenure (months)", 0, 72, 12)
+# --------------------------------
+# CUSTOMER INPUTS
+# --------------------------------
+
+tenure = st.slider(
+    "Tenure (months)",
+    0,
+    72,
+    12
+)
 
 monthly = st.number_input(
     "Monthly Charges",
     min_value=0.0,
-    value=50.0
+    value=50.0,
+    step=1.0
 )
 
 contract = st.selectbox(
@@ -61,73 +105,130 @@ payment = st.selectbox(
     ]
 )
 
-tech_support = st.selectbox("Tech Support", ["Yes", "No"])
-online_sec = st.selectbox("Online Security", ["Yes", "No"])
+tech_support = st.selectbox(
+    "Tech Support",
+    ["Yes", "No"]
+)
 
-# Helper function
+online_sec = st.selectbox(
+    "Online Security",
+    ["Yes", "No"]
+)
+
+# --------------------------------
+# CATEGORICAL ENCODING FUNCTION
+# --------------------------------
+
 def set_val(col):
     if col in input_data.columns:
         input_data.loc[0, col] = 1
 
-# Numerical values
+# --------------------------------
+# NUMERICAL VALUES
+# --------------------------------
+
 if "tenure" in columns:
     input_data.loc[0, "tenure"] = tenure
 
 if "MonthlyCharges" in columns:
     input_data.loc[0, "MonthlyCharges"] = monthly
 
-# Contract encoding
+# --------------------------------
+# CONTRACT ENCODING
+# --------------------------------
+
 if contract == "One year":
     set_val("Contract_One year")
+
 elif contract == "Two year":
     set_val("Contract_Two year")
 
-# Internet encoding
+# --------------------------------
+# INTERNET SERVICE ENCODING
+# --------------------------------
+
 if internet == "Fiber optic":
     set_val("InternetService_Fiber optic")
+
 elif internet == "No":
     set_val("InternetService_No")
 
-# Payment encoding
+# --------------------------------
+# PAYMENT METHOD ENCODING
+# --------------------------------
+
 if payment == "Mailed check":
     set_val("PaymentMethod_Mailed check")
+
 elif payment == "Bank transfer (automatic)":
     set_val("PaymentMethod_Bank transfer (automatic)")
+
 elif payment == "Credit card (automatic)":
     set_val("PaymentMethod_Credit card (automatic)")
 
-# Other categorical values
+# --------------------------------
+# TECH SUPPORT ENCODING
+# --------------------------------
+
 if tech_support == "Yes":
     set_val("TechSupport_Yes")
+
+# --------------------------------
+# ONLINE SECURITY ENCODING
+# --------------------------------
 
 if online_sec == "Yes":
     set_val("OnlineSecurity_Yes")
 
-# Prediction
+# --------------------------------
+# PREDICTION
+# --------------------------------
+
 if st.button("Predict"):
 
     if tenure == 0 or monthly == 0:
-        st.warning("Please enter valid customer details.")
+
+        st.warning(
+            "Please enter valid customer details."
+        )
 
     else:
+
         try:
             st.subheader("Customer Details")
+
             st.dataframe(input_data)
 
+            # Predict customer churn
             result = model.predict(input_data)
 
-            if result[0] == 1:
-                st.error("Customer will churn.")
-            else:
-                st.success("Customer will stay.")
+            st.subheader("Prediction Result")
 
+            if result[0] == 1:
+
+                st.error(
+                    "Customer is likely to churn."
+                )
+
+            else:
+
+                st.success(
+                    "Customer is likely to stay."
+                )
+
+            # Prediction probability
             if hasattr(model, "predict_proba"):
-                probability = model.predict_proba(input_data)[0][1]
+
+                probability = model.predict_proba(
+                    input_data
+                )[0][1]
+
                 st.metric(
                     "Churn Probability",
                     f"{probability * 100:.2f}%"
                 )
 
         except Exception as e:
+
             st.error("Prediction failed!")
             st.exception(e)
